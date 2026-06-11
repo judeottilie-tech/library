@@ -29,112 +29,24 @@ app.UseHttpsRedirection();
 
 app.MapGet("/api/materials", (LibraryDbContext db, int? genreId, int? materialTypeId) =>
 {
-    return db.Materials
-    .Where(
-        m => m.OutOfCirculationSince == null
-    )
-    .Where(
-        m => genreId == null || m.GenreId == genreId
-    )
-    .Where(
-        m => materialTypeId == null || m.MaterialTypeId == materialTypeId
-    )
-    .Include(
-        m => m.Genre
-    )
-    .Include(
-        m => m.MaterialType
-    )
-    .Select(
-        m => new MaterialDTO
-        {
-            Id = m.Id,
-            MaterialName = m.MaterialName,
-            MaterialTypeId = m.MaterialTypeId,
-            MaterialType = new MaterialTypeDTO
-            {
-                Id = m.MaterialType.Id,
-                Name = m.MaterialName,
-                CheckoutDays = m.MaterialType.CheckoutDays
-            },
-            GenreId = m.GenreId,
-            Genre = new GenreDTO
-            {
-                Id = m.Genre.Id,
-                Name = m.Genre.Name
-            },
-            OutOfCirculationSince = m.OutOfCirculationSince
-        })
-    .ToList();
+    var materials = db.Materials
+        .Where(m => m.OutOfCirculationSince == null)
+        .Where(m => genreId == null || m.GenreId == genreId)
+        .Where(m => materialTypeId == null || m.MaterialTypeId == materialTypeId)
+        .Include(m => m.Genre)
+        .Include(m => m.MaterialType)
+        .ToList();
+
+    return Results.Ok(materials.Select(MapMaterialToDTO).ToList());
 });
 
 // get one material by id w Genre, MaterialType, Checkouts, and Patron per checkout
 
-app.MapGet("/api/materials/{id}", (LibraryDbContext db, int id) =>
-{
-    var material = db.Materials
-    .Include(
-        m => m.Genre
-    )
-    .Include(
-        m => m.MaterialType
-    )
-    .Include(
-        m => m.Checkouts
-    )
-    .ThenInclude(
-        co => co.Patron
-    )
-    .SingleOrDefault(
-        m => m.Id == id
-    );
 
-    if (material == null) return Results.NotFound();
-
-    return Results.Ok(new MaterialDTO
-    {
-        Id = material.Id,
-        MaterialName = material.MaterialName,
-        MaterialTypeId = material.MaterialTypeId,
-        MaterialType = new MaterialTypeDTO
-        {
-            Id = material.MaterialType.Id,
-            Name = material.MaterialType.Name,
-            CheckoutDays = material.MaterialType.CheckoutDays
-        },
-        GenreId = material.GenreId,
-        Genre = new GenreDTO
-        {
-            Id = material.Genre.Id,
-            Name = material.Genre.Name
-        },
-        OutOfCirculationSince = material.OutOfCirculationSince,
-        Checkouts = material.Checkouts
-        .Select(
-            co => new CheckoutDTO
-            {
-                Id = co.Id,
-                MaterialId = co.MaterialId,
-                PatronId = co.PatronId,
-                Patron = new PatronDTO
-                {
-                    Id = co.Patron.Id,
-                    FirstName = co.Patron.FirstName,
-                    LastName = co.Patron.LastName,
-                    Address = co.Patron.Address,
-                    Email = co.Patron.Email,
-                    IsActive = co.Patron.IsActive
-                },
-                CheckoutDate = co.CheckoutDate,
-                ReturnDate = co.ReturnDate,
-                Paid = co.Paid
-            }).ToList()
-    });
-});
 
 // post new materials
 
-
+//api/checkouts/overdue needs to use CheckoutWithLateFeeDTO
 
 app.Run();
 
